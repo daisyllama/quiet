@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>quiet</title>
+<style>
+  :root { color-scheme: dark; --bg: #1c1f24; --fg: #d8dde3; --dim: #6b737d; --accent: #8fb3c9; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--fg);
+         font: 15px/1.4 system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; }
+  header { display: flex; align-items: center; gap: 1rem; padding: 2rem 1rem 1rem; }
+  h1 { margin: 0; font-weight: 300; letter-spacing: .2em; text-transform: lowercase; }
+  #master { background: none; border: 1px solid var(--dim); color: var(--fg); border-radius: 999px;
+            padding: .4rem 1.1rem; font: inherit; cursor: pointer; }
+  #master:hover, #master:focus-visible { border-color: var(--accent); color: var(--accent); }
+  main { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+         gap: 1.5rem; width: min(900px, 100%); padding: 1rem; }
+  .sound { display: flex; flex-direction: column; align-items: center; gap: .6rem; padding: 1rem;
+           border-radius: 12px; color: var(--dim); transition: color .3s; }
+  .sound.on { color: var(--fg); }
+  .sound.missing { opacity: .35; }
+  .sound label { text-transform: lowercase; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <h1>quiet</h1>
+  <button id="master" type="button">pause</button>
+</header>
+<main id="grid"></main>
+
+<script>
+// To add a sound: add one entry here and put the file in sounds/.
+const SOUNDS = [
+  { id: 'rain',       label: 'Rain',        file: 'sounds/rain.mp3' },
+  { id: 'thunder',    label: 'Thunder',     file: 'sounds/thunder.mp3' },
+  { id: 'waves',      label: 'Waves',       file: 'sounds/waves.mp3' },
+  { id: 'wind',       label: 'Wind',        file: 'sounds/wind.mp3' },
+  { id: 'fire',       label: 'Fire',        file: 'sounds/fire.mp3' },
+  { id: 'birds',      label: 'Birds',       file: 'sounds/birds.mp3' },
+  { id: 'crickets',   label: 'Crickets',    file: 'sounds/crickets.mp3' },
+  { id: 'coffee',     label: 'Coffee shop', file: 'sounds/coffee.mp3' },
+  { id: 'bowl',       label: 'Singing bowl',file: 'sounds/bowl.mp3' },
+  { id: 'whitenoise', label: 'White noise', file: 'sounds/whitenoise.wav' },
+];
+
+const STORE = 'quiet.volumes';
+const saved = JSON.parse(localStorage.getItem(STORE) || '{}');
+const grid = document.getElementById('grid');
+const master = document.getElementById('master');
+const tracks = [];
+let paused = false;
+
+function save() {
+  localStorage.setItem(STORE, JSON.stringify(Object.fromEntries(tracks.map(t => [t.id, +t.slider.value]))));
+}
+
+function sync(t) {
+  const v = t.slider.value / 100;
+  t.audio.volume = v;
+  t.el.classList.toggle('on', v > 0);
+  if (v > 0 && !paused) {
+    // play() rejects if autoplay is blocked or the file is missing; the error handler covers missing files.
+    t.audio.play().catch(() => {});
+  } else {
+    t.audio.pause();
+  }
+}
+
+for (const s of SOUNDS) {
+  const el = document.createElement('div');
+  el.className = 'sound';
+  el.innerHTML = `<label for="v-${s.id}">${s.label}</label>
+    <input id="v-${s.id}" type="range" min="0" max="100" value="${saved[s.id] ?? 0}">`;
+  // shortcut: <audio loop> may leave a tiny gap at the loop point; switch to Web Audio AudioBufferSourceNode if it is audible.
+  const audio = new Audio();
+  audio.loop = true;
+  audio.preload = 'none';
+  audio.src = s.file;
+  audio.addEventListener('error', () => {
+    el.classList.add('missing');
+    el.title = `Could not load ${s.file}`;
+    console.warn(`quiet: could not load ${s.file}`);
+  });
+  const t = { id: s.id, el, audio, slider: el.querySelector('input') };
+  t.slider.addEventListener('input', () => {
+    if (paused && t.slider.value > 0) setPaused(false); // touching a slider resumes playback
+    sync(t);
+    save();
+  });
+  tracks.push(t);
+  grid.append(el);
+}
+
+function setPaused(p) {
+  paused = p;
+  master.textContent = p ? 'play' : 'pause';
+  tracks.forEach(sync);
+}
+
+master.addEventListener('click', () => setPaused(!paused));
+
+// Browsers block audio until the user interacts, so restored mixes start paused.
+setPaused(tracks.some(t => t.slider.value > 0));
+</script>
+</body>
+</html>
