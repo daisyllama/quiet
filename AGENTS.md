@@ -21,12 +21,12 @@ There's no build, package manager, linter or test suite. Use a local server inst
 
 ## How the script works
 
-- The `SOUNDS` array (`{id, label, file}`) is the single source of truth. The grid, the `<audio>` elements and the saved state are all built from it. Adding a sound means adding one entry and one file in `sounds/`.
-- Each sound is a track `{id, el, audio, slider}`. `sync(t)` is the only place that applies a slider value: it sets `audio.volume`, toggles the `on` class, and plays when volume > 0 and not paused, or pauses otherwise. Route any new state changes through `sync`.
+- The `SOUNDS` array (`{id, label, file}`) is the single source of truth. The grid, audio tracks and saved state are all built from it. Adding a sound means adding one entry and one file in `sounds/`.
+- Each sound is a track `{id, file, el, slider, loop, loading, failed, source, gain}`. `sync(t)` is the only place that applies a slider value: it updates the `GainNode` (with a quadratic `v * v` curve), toggles the `on` class, and starts or fades out playback when volume > 0 and not paused. Route any new state changes through `sync`.
+- Audio uses the Web Audio API (`AudioBufferSourceNode` + `GainNode`), which gives real per-track volume control on iOS and gapless looping. `load(t)` lazily fetches and decodes a track on first play, and `prepareLoop(buf)` trims near-silent MP3 padding and bakes an equal-power crossfade in place using `loopStart`/`loopEnd`.
 - The global `paused` flag is controlled by `setPaused()` (the master button). Moving a slider above 0 while paused resumes playback.
 - Volumes (0–100) are stored in `localStorage` under `quiet.volumes`, keyed by sound `id`. Renaming an `id` drops that sound's saved volume.
-- A restored mix starts paused on purpose, because browsers block audio until the user interacts with the page. `play()` rejections are swallowed, and a missing file shows up through the `error` event as a dimmed (`.missing`) tile.
-- Known limit: `<audio loop>` can leave a small gap at the loop point. The `shortcut:` comment in the script marks the fix: switch to a Web Audio `AudioBufferSourceNode` with `loop = true`.
+- A restored mix starts paused on purpose, because browsers block audio until the user interacts with the page. `AudioContext` is created/resumed on the first user gesture, and a missing or undecodable file shows up as a dimmed (`.missing`) tile.
 
 ## Scope
 

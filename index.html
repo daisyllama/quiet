@@ -59,6 +59,71 @@ const grid = document.getElementById('grid');
 const master = document.getElementById('master');
 const tracks = [];
 let paused = false;
+let ctx = null;
+
+function getCtx() {
+  if (!ctx) {
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';
+    const AC = window.AudioContext || window.webkitAudioContext;
+    ctx = new AC();
+  }
+  if (ctx.state !== 'running') ctx.resume().catch(() => {});
+  return ctx;
+}
+
+// Trim near-silent MP3 padding and bake an equal-power crossfade in place
+// so AudioBufferSourceNode loops seamlessly on the audio thread.
+function prepareLoop(buf) {
+  const sr = buf.sampleRate;
+  const len = buf.length;
+  const chs = Array.from({ length: buf.numberOfChannels }, (_, c) => buf.getChannelData(c));
+  const thresh = 0.0005;
+
+  let start = 0;
+  outerStart: for (; start < len; start++) {
+    for (let c = 0; c < chs.length; c++) {
+      if (Math.abs(chs[c][start]) > thresh) break outerStart;
+    }
+  }
+  let end = len;
+  outerEnd: for (; end > start; end--) {
+    for (let c = 0; c < chs.length; c++) {
+      if (Math.abs(chs[c][end - 1]) > thresh) break outerEnd;
+    }
+  }
+  if (end - start < sr) { start = 0; end = len; }
+
+  const fade = Math.floor(Math.min(3 * sr, (end - start) * 0.25));
+  if (fade > 0) {
+    for (let c = 0; c < chs.length; c++) {
+      const d = chs[c];
+      for (let i = 0; i < fade; i++) {
+        const a = (i / fade) * (Math.PI / 2);
+        d[start + i] = d[start + i] * Math.sin(a) + d[end - fade + i] * Math.cos(a);
+      }
+    }
+  }
+  return { buf, loopStart: start / sr, loopEnd: (end - fade) / sr };
+}
+
+function load(t) {
+  if (t.loading || t.loop || t.failed) return;
+  const ac = getCtx();
+  t.loading = fetch(t.file)
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+    .then(ab => ac.decodeAudioData(ab))
+    .then(buf => {
+      t.loop = prepareLoop(buf);
+      sync(t);
+    })
+    .catch(() => {
+      t.failed = true;
+      t.el.classList.add('missing');
+      t.el.title = `Could not load ${t.file}`;
+      console.warn(`quiet: could not load ${t.file}`);
+    })
+    .finally(() => { t.loading = null; });
+}
 
 function save() {
   localStorage.setItem(STORE, JSON.stringify(Object.fromEntries(tracks.map(t => [t.id, +t.slider.value]))));
@@ -66,13 +131,43 @@ function save() {
 
 function sync(t) {
   const v = t.slider.value / 100;
-  t.audio.volume = v;
   t.el.classList.toggle('on', v > 0);
   if (v > 0 && !paused) {
-    // play() rejects if autoplay is blocked or the file is missing; the error handler covers missing files.
-    t.audio.play().catch(() => {});
-  } else {
-    t.audio.pause();
+    const ac = getCtx();
+    const target = v * v;
+    if (t.source) {
+      t.gain.gain.setTargetAtTime(target, ac.currentTime, 0.02);
+    } else if (t.loop) {
+      const src = ac.createBufferSource();
+      const gain = ac.createGain();
+      src.buffer = t.loop.buf;
+      src.loop = true;
+      src.loopStart = t.loop.loopStart;
+      src.loopEnd = t.loop.loopEnd;
+      src.connect(gain).connect(ac.destination);
+      const now = ac.currentTime;
+      gain.gain.setValueAtTime(0, now);
+      gain.gain.setTargetAtTime(target, now, 0.02);
+      src.start(now, t.loop.loopStart);
+      t.source = src;
+      t.gain = gain;
+    } else {
+      load(t);
+    }
+  } else if (t.source) {
+    const src = t.source, gain = t.gain;
+    t.source = null;
+    t.gain = null;
+    const now = ctx.currentTime;
+    if (gain.gain.cancelAndHoldAtTime) {
+      gain.gain.cancelAndHoldAtTime(now);
+    } else {
+      gain.gain.cancelScheduledValues(now);
+      gain.gain.setValueAtTime(gain.gain.value, now);
+    }
+    gain.gain.linearRampToValueAtTime(0, now + 0.03);
+    src.stop(now + 0.04);
+    src.onended = () => { src.disconnect(); gain.disconnect(); };
   }
 }
 
@@ -81,17 +176,7 @@ for (const s of SOUNDS) {
   el.className = 'sound';
   el.innerHTML = `<label for="v-${s.id}">${s.label}</label>
     <input id="v-${s.id}" type="range" min="0" max="100" value="${saved[s.id] ?? 0}">`;
-  // shortcut: <audio loop> may leave a tiny gap at the loop point; switch to Web Audio AudioBufferSourceNode if it is audible.
-  const audio = new Audio();
-  audio.loop = true;
-  audio.preload = 'none';
-  audio.src = s.file;
-  audio.addEventListener('error', () => {
-    el.classList.add('missing');
-    el.title = `Could not load ${s.file}`;
-    console.warn(`quiet: could not load ${s.file}`);
-  });
-  const t = { id: s.id, el, audio, slider: el.querySelector('input') };
+  const t = { id: s.id, file: s.file, el, slider: el.querySelector('input'), loop: null, loading: null, failed: false, source: null, gain: null };
   t.slider.addEventListener('input', () => {
     if (paused && t.slider.value > 0) setPaused(false); // touching a slider resumes playback
     sync(t);
