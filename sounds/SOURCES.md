@@ -21,3 +21,11 @@ Looping audio files sourced from the open-source [Moodist](https://github.com/re
 | `rainforest.mp3` | `remvze/moodist` — `public/sounds/nature/jungle.mp3` | CC0 / Pixabay |
 | `rainroof.mp3` | `remvze/moodist` — `public/sounds/rain/rain-on-car-roof.mp3` | CC0 / Pixabay |
 | `cicadas.mp3` | [Wikimedia Commons — Northern Dog-day Cicada](https://commons.wikimedia.org/wiki/File:Northern_Dog-day_Cicada_(Neotibicen_canicularis)_-_Guelph,_Ontario_2020-07-26.mp3) by Ryan Hodnett | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| `pinknoise.wav` | `remvze/moodist` — `public/sounds/noise/pink-noise.wav` | CC0 / Pixabay |
+| `vinyl.mp3` | `remvze/moodist` — `public/sounds/things/vinyl-effect.mp3` | CC0 / Pixabay |
+| `windtrees.mp3` | `remvze/moodist` — `public/sounds/nature/wind-in-trees.mp3` | CC0 / Pixabay |
+| `owl.mp3` | `remvze/moodist` — `public/sounds/animals/owl.mp3` | CC0 / Pixabay |
+| `keyboard.mp3` | [Wikimedia Commons — Typing on Keychron V1 Ultra (Red Linear Switch)](https://commons.wikimedia.org/wiki/File:Typing_on_Keychron_V1_Ultra_(Red_Linear_Switch).wav) by C40115 (trimmed to 15.8s) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `japanrail.mp3` | [Wikimedia Commons — OER 10000 sound (Odakyu Electric Railway)](https://commons.wikimedia.org/wiki/File:OER_10000_sound.ogg) by Cassiopeia sweet | Public Domain |
+| `snoring.mp3` | [Wikimedia Commons — Joseph Sardin - Ronflements](https://commons.wikimedia.org/wiki/File:Joseph_Sardin_-_Ronflements.oga) by Joseph Sardin (trimmed to 47.8s) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `busystreet.mp3` | [Wikimedia Commons — Sagetyrtle - citystreet3](https://commons.wikimedia.org/wiki/File:Sagetyrtle_-_citystreet3_(cc0)_(freesound).mp3) by sagetyrtle (trimmed 0:35–2:55) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
